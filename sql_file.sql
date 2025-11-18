@@ -50,15 +50,15 @@ create table sleep_day
 SET datestyle = 'MDY';
 
 copy public.daily_activity
-FROM 'D:\Mine\not\daily_activity.csv'
+FROM 'daily_activity.csv url here	'
 WITH (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"');
 
 copy public.weight_log
-FROM 'D:\Mine\not\Weight.Log.csv'
+FROM 'Weight.Log.csv url here'
 WITH (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"');
 
 copy public.sleep_day
-FROM 'D:\Mine\not\Sleep.Day.csv'
+FROM 'sleep.day.csc url here'
 WITH (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"');
 
 select * from daily_activity;
@@ -131,9 +131,23 @@ order by customer_id;
 	-- date when they had the highest_weight(also mention weight in kg)
 	-- date when they had the lowest_weight(also mention weight in kg)
 
+select distinct d.customer_id, 
+	coalesce(first_value(dates||'  ('||weight_kg||' kgs)') over(partition by d.customer_id order by weight_kg desc), 'NA') as highest_weight_on, 
+	coalesce(first_value(dates||'  ('||weight_kg||' kgs)') over(partition by d.customer_id order by weight_kg), 'NA') as lowest_weight_on
+from weight_log w
+right join daily_activity d on d.customer_id=w.customer_id
+order by highest_weight_on;
 
 	
 -- 7) Fetch the day when customers sleep the most.
+with cte as 
+	(select day_of_week, sum(total_minutes_asleep) as total_sleep, 
+	rank() over(order by sum(total_minutes_asleep) desc) as rnk from sleep_day
+	group by day_of_week) 
+
+select day_of_week
+from cte
+where rnk=1;
 
 -- 8) For each day of the week, determine the percentage of time customers spend lying on bed without sleeping.
 select day_of_week, 
@@ -142,6 +156,19 @@ select day_of_week,
 	group by day_of_week;
 
 -- 9) Identify the most repeated day of week. Repeated day of week is when a day  has been mentioned the most in entire database.
+with cte as 
+	(select day_of_week from daily_activity
+	union all
+	select day_of_week from weight_log
+	union all
+	select day_of_week from sleep_day),
+cte_final as 
+	(select day_of_week, count(1) as occurence, rank() over(order by count(1) desc) as rnk from cte
+	group by day_of_week)
+select day_of_week
+from cte_final
+where rnk=1;
+
 
 -- 10) Based on the given data, identify the average kms a customer walks based on 6000 steps
 select customer_id, round(avg(total_distance),2) as distance_kms
